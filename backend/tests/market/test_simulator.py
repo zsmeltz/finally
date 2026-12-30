@@ -1,8 +1,11 @@
 """Tests for GBMSimulator."""
 
+import random
+
+import numpy as np
 import pytest
 
-from app.market.seed_prices import SEED_PRICES
+from app.market.seed_prices import SEED_PRICES, TICKER_PARAMS
 from app.market.simulator import GBMSimulator, seed_price
 
 
@@ -159,3 +162,28 @@ class TestGBMSimulator:
         sim.remove_ticker("AAPL")
         sim.add_ticker("AAPL")
         assert sim.get_price("AAPL") == SEED_PRICES["AAPL"]
+
+    def test_volatility_and_correlation_match_parameters(self):
+        """Test the default watchlist's simulated returns against its settings."""
+        np.random.seed(1)
+        random.seed(1)
+        tickers = list(SEED_PRICES)
+        sim = GBMSimulator(tickers=tickers, event_probability=0)
+        prices = [[sim.get_price(t) for t in tickers]]
+        for _ in range(20_000):
+            sim.step()
+            prices.append([sim.get_price(t) for t in tickers])
+        returns = np.diff(np.log(prices), axis=0)
+
+        expected = [TICKER_PARAMS[t]["sigma"] * GBMSimulator.DEFAULT_DT**0.5 for t in tickers]
+        assert returns.std(axis=0) == pytest.approx(expected, rel=0.03)
+
+        corr = np.corrcoef(returns.T)
+        for first, second, rho in [
+            ("AAPL", "MSFT", 0.6),
+            ("JPM", "V", 0.5),
+            ("AAPL", "JPM", 0.3),
+            ("TSLA", "NVDA", 0.3),
+        ]:
+            measured = corr[tickers.index(first), tickers.index(second)]
+            assert measured == pytest.approx(rho, abs=0.03)
