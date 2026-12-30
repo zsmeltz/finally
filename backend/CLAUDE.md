@@ -40,9 +40,28 @@ router = create_stream_router(price_cache)  # Returns FastAPI APIRouter
 # Endpoint: GET /api/stream/prices (text/event-stream)
 ```
 
+### Choosing Tickers
+
+```python
+from app.market import parse_ticker, sync_tickers
+
+ticker = parse_ticker(" aapl ")               # "AAPL"; raises ValueError if malformed
+await sync_tickers(source, {"AAPL", "PYPL"})  # Track exactly these
+```
+
+Validate every symbol from the user or the AI with `parse_ticker`, because the simulator prices any string. After each change to the watchlist or positions, call `sync_tickers` from an `async def` endpoint with the watchlist plus open positions.
+
 ### Seed Data
 
 Default tickers: AAPL, GOOGL, MSFT, AMZN, TSLA, NVDA, META, JPM, V, NFLX. Seed prices and per-ticker volatility/drift params are in `app/market/seed_prices.py`.
+
+## Running the App
+
+```bash
+uv run uvicorn app.main:app --port 8000 --timeout-graceful-shutdown 3
+```
+
+`app/main.py` starts the price feed with the default tickers. Endpoints read `request.app.state.prices` (the cache) and `request.app.state.market` (the source).
 
 ## Running Tests
 

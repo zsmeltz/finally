@@ -93,22 +93,41 @@ class TestSimulatorDataSource:
 
         await source.stop()
 
-    async def test_exception_resilience(self):
-        """Test that simulator continues running after errors."""
+    async def test_exception_resilience(self, monkeypatch):
+        """Test that a failed step is logged and the feed keeps going."""
         cache = PriceCache()
-        source = SimulatorDataSource(price_cache=cache, update_interval=0.05)
-
-        # Start with a valid ticker
+        source = SimulatorDataSource(price_cache=cache, update_interval=0.01)
         await source.start(["AAPL"])
 
-        # Wait for some updates
-        await asyncio.sleep(0.15)
+        real_step = source._sim.step
+        calls = 0
 
-        # Task should still be running
-        assert source._task is not None
-        assert not source._task.done()
+        def fail_once():
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise RuntimeError("boom")
+            return real_step()
+
+        monkeypatch.setattr(source._sim, "step", fail_once)
+        version = cache.version
+        await asyncio.sleep(0.1)
+
+        assert calls > 1
+        assert cache.version > version
 
         await source.stop()
+
+    async def test_no_updates_after_stop(self):
+        """Test that the cache is left alone once the source has stopped."""
+        cache = PriceCache()
+        source = SimulatorDataSource(price_cache=cache, update_interval=0.01)
+        await source.start(["AAPL"])
+        await source.stop()
+
+        version = cache.version
+        await asyncio.sleep(0.05)
+        assert cache.version == version
 
     async def test_custom_update_interval(self):
         """Test using a custom update interval."""

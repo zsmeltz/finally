@@ -5,12 +5,14 @@ FastAPI backend for the FinAlly AI Trading Workstation.
 ## Structure
 
 - `app/` - Application code
+  - `main.py` - FastAPI app; runs the price feed
   - `market/` - Market data subsystem
     - `models.py` - PriceUpdate dataclass
     - `cache.py` - Thread-safe price cache
     - `interface.py` - MarketDataSource abstract interface
     - `simulator.py` - GBM-based market simulator
     - `stream.py` - SSE streaming endpoint
+    - `tracking.py` - Ticker validation and tracking
     - `seed_prices.py` - Default ticker prices and parameters
 
 - `tests/` - Unit and integration tests

@@ -30,6 +30,9 @@ MarketDataSource (ABC)
 | `seed_prices.py` | Realistic seed prices, per-ticker GBM params (drift/volatility), correlation groups |
 | `simulator.py` | `GBMSimulator` (Geometric Brownian Motion with Cholesky-correlated moves) + `SimulatorDataSource` |
 | `stream.py` | `create_stream_router()` — FastAPI SSE endpoint factory using version-based change detection |
+| `tracking.py` | `parse_ticker()` validates symbols; `sync_tickers()` makes the source track exactly a given set |
+
+`app/main.py` runs the feed with the ten default tickers. It must load the watchlist and open positions once the database exists.
 
 ### Key Design Decisions
 
@@ -41,15 +44,17 @@ MarketDataSource (ABC)
 
 ## Test Suite
 
-**67 tests, all passing.** 5 test modules in `backend/tests/market/`.
+**86 tests, all passing**, in `backend/tests/`.
 
 | Module | Tests | Coverage |
 |--------|-------|----------|
 | test_models.py | 13 | models.py: 100% |
 | test_cache.py | 15 | cache.py: 100% |
-| test_simulator.py | 23 | simulator.py: 98% |
-| test_simulator_source.py | 12 | (integration tests) |
-| test_stream.py | 4 | SSE event generator and router |
+| test_simulator.py | 24 | simulator.py: 99% |
+| test_simulator_source.py | 13 | (integration tests) |
+| test_stream.py | 4 | stream.py: 100% (with test_main.py) |
+| test_tracking.py | 14 | tracking.py: 100% |
+| test_main.py | 3 | main.py: 100%; app startup, shutdown and the stream endpoint |
 
 Overall coverage: 99%.
 

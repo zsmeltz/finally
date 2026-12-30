@@ -20,11 +20,12 @@ Much of this is already built in `backend/app/market/`. Each code section below 
 | `app/market/seed_prices.py` | Existing | Starting prices, volatility, correlations |
 | `app/market/simulator.py` | Existing | Price maths and the background task |
 | `app/market/stream.py` | Existing | SSE endpoint |
-| `app/market/tracking.py` | **New** | Ticker validation, and syncing with the database |
-| `app/market/__init__.py` | **Change** | Export the two new functions |
-| `app/tickers.py`, `app/watchlist.py`, `app/main.py` | **New** | Wiring into the app |
+| `app/market/tracking.py` | Existing | Ticker validation, and syncing with the database |
+| `app/market/__init__.py` | Existing | Public exports |
+| `app/main.py` | **Change** | Runs the feed with the default tickers; section 10 adds the database, watchlist and static files |
+| `app/tickers.py`, `app/watchlist.py` | **New** | Wiring that needs the database |
 | `tests/market/test_stream.py` | Existing | Stream tests |
-| `tests/market/test_tracking.py` | **New** | Tracking tests |
+| `tests/market/test_tracking.py`, `tests/test_main.py` | Existing | Tracking and app tests |
 
 ### Problems found in the existing code
 
@@ -759,7 +760,7 @@ data: {"AAPL": {"ticker": "AAPL", "price": 190.05, "previous_price": 190.04, "ti
 - `retry: 1000` makes the browser reconnect after one second. No replay is needed, because the first event is always a full snapshot.
 - The stream includes stocks that are **held but not watched**. The frontend must take the watchlist rows from `GET /api/watchlist`, not from the stream's keys.
 
-## 9. Choosing which tickers to track (New)
+## 9. Choosing which tickers to track (`tickers.py` is New)
 
 A ticker needs a live price if it is **on the watchlist or held as a position**. Tracking only the watchlist would leave a held stock without a price as soon as the user un-watched it, which would break portfolio value.
 
@@ -874,7 +875,7 @@ async def sync_market(request: Request) -> None:
 1. **Commit first, then call `sync_market`.** It reads committed data.
 2. **Use `async def` for any endpoint that calls it.** FastAPI runs plain `def` endpoints in worker threads, and the simulator is not thread-safe.
 
-## 10. Wiring into the app (New)
+## 10. Wiring into the app (Change)
 
 `backend/app/main.py`
 
@@ -1106,7 +1107,7 @@ export function usePrices() {
 
 ## 13. Tests
 
-The existing 67 tests cover the models, cache, simulator and stream. Add `test_tracking.py`. It needs no new dependencies.
+The 86 existing tests cover the models, cache, simulator, stream, tracking and app.
 
 `backend/tests/market/test_stream.py` (Existing)
 
@@ -1174,7 +1175,7 @@ class TestStream:
 
 The tests call the generator directly because the stream never ends, which makes it awkward to test through an HTTP client.
 
-`backend/tests/market/test_tracking.py` (New)
+`backend/tests/market/test_tracking.py` (Existing; the file also has two more sync tests)
 
 ```python
 """Tests for ticker validation and tracking."""
@@ -1232,8 +1233,8 @@ cd backend && uv run --extra dev pytest && uv run --extra dev ruff check app tes
 ## 15. Implementation order
 
 1. Done: fix `stream.py` and add `test_stream.py`.
-2. Add `tracking.py`, update `__init__.py`, and add `test_tracking.py`.
-3. Once `db.connect()` and the schema exist, add `tickers.py`, `main.py` and `watchlist.py`.
+2. Done: add `tracking.py`, its exports and tests, and a `main.py` that runs the feed.
+3. Once `db.connect()` and the schema exist, add `tickers.py` and `watchlist.py`, and extend `main.py`.
 4. Call `sync_market` from the trade and chat endpoints.
 5. Use the start command from section 10 in the Dockerfile.
 
